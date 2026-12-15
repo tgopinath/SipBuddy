@@ -24,6 +24,12 @@ struct StatisticsView: View {
                 statGrid(vm)
                 chartCard(vm)
                 HStack(alignment: .top, spacing: 20) {
+                    PlantCard(progress: settings.dailyGoalML > 0 ? Double(vm.todayTotal) / Double(settings.dailyGoalML) : 0)
+                        .frame(width: 220)
+                    BadgesCard(badges: Achievements.evaluate(hydration.entries, goal: settings.dailyGoalML))
+                        .frame(maxWidth: .infinity)
+                }
+                HStack(alignment: .top, spacing: 20) {
                     DayDetailCard(day: $selectedDay)
                         .frame(maxWidth: .infinity)
                     MonthHeatmap(month: monthAnchor, totals: vm.totals, goal: vm.goal, selectedDay: $selectedDay)
@@ -225,7 +231,7 @@ private struct DayDetailCard: View {
 
     var body: some View {
         let entries = hydration.entries(on: day)
-        let total = entries.reduce(0) { $0 + $1.amountML }
+        let total = entries.reduce(0) { $0 + $1.hydrationML }
         let progress = settings.dailyGoalML > 0 ? Double(total) / Double(settings.dailyGoalML) : 0
 
         VStack(alignment: .leading, spacing: 14) {
@@ -266,7 +272,7 @@ private struct DayDetailCard: View {
             if let entry = editing ?? adding {
                 EntryEditorView(entry: entry, isNew: adding != nil, onSave: { updated in
                     if adding != nil {
-                        hydration.add(updated.amountML, at: updated.date, announce: false)
+                        hydration.add(updated.amountML, drink: updated.drink, at: updated.date, announce: false)
                     } else {
                         hydration.update(updated)
                     }
@@ -298,7 +304,7 @@ private struct DayDetailCard: View {
                 let time: Date = cal.isDateInToday(day)
                     ? Date()
                     : (cal.date(bySettingHour: 12, minute: 0, second: 0, of: day) ?? day)
-                adding = WaterEntry(amountML: settings.defaultGlassML, date: time)
+                adding = WaterEntry(amountML: settings.defaultGlassML, date: time, drink: settings.lastDrink)
             } label: {
                 Label("Add entry", systemImage: "plus")
             }
@@ -318,6 +324,47 @@ private struct DayDetailCard: View {
         if let d = cal.date(byAdding: .day, value: delta, to: day), d <= Date() {
             day = cal.startOfDay(for: d)
         }
+    }
+}
+
+// MARK: - Plant and badges
+
+private struct PlantCard: View {
+    @EnvironmentObject var settings: SettingsManager
+    let progress: Double
+
+    var body: some View {
+        let stage = PlantStage(progress: progress)
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Today's plant").font(.system(size: 15, weight: .semibold))
+            PlantView(progress: progress, accent: settings.accent.color)
+                .frame(width: 120, height: 150)
+                .frame(maxWidth: .infinity)
+            Text(stage.title).font(.system(size: 13, weight: .semibold))
+            Text(stage.caption).font(.system(size: 11.5)).foregroundStyle(.secondary)
+        }
+        .card(padding: 18)
+    }
+}
+
+private struct BadgesCard: View {
+    let badges: [Achievement]
+
+    var body: some View {
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 4)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Badges").font(.system(size: 15, weight: .semibold))
+                Text("\(badges.filter(\.isEarned).count) of \(badges.count)")
+                    .font(.system(size: 12)).foregroundStyle(.secondary)
+            }
+            LazyVGrid(columns: columns, spacing: 14) {
+                ForEach(badges) { BadgeTile(badge: $0) }
+            }
+            Text("Hover a badge to see how to earn it.")
+                .font(.system(size: 11)).foregroundStyle(.tertiary)
+        }
+        .card(padding: 18)
     }
 }
 

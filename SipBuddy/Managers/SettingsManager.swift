@@ -18,6 +18,14 @@ final class SettingsManager: ObservableObject {
     @Published var soundEnabled: Bool { didSet { defaults.set(soundEnabled, forKey: K.sound) } }
     @Published var dailySummaryEnabled: Bool { didSet { defaults.set(dailySummaryEnabled, forKey: K.summary) } }
     @Published var dailySummaryMinutes: Int { didSet { defaults.set(dailySummaryMinutes, forKey: K.summaryTime) } }
+    /// The drink picked last for a manual log.
+    @Published var lastDrink: DrinkType { didSet { defaults.set(lastDrink.rawValue, forKey: K.lastDrink) } }
+
+    // Goal calculator: when on, the goal follows weight, activity and heat.
+    @Published var useCalculatedGoal: Bool { didSet { defaults.set(useCalculatedGoal, forKey: K.calcGoal); applyCalculatedGoal() } }
+    @Published var weightKg: Int { didSet { defaults.set(weightKg, forKey: K.weight); applyCalculatedGoal() } }
+    @Published var activity: ActivityLevel { didSet { defaults.set(activity.rawValue, forKey: K.activity); applyCalculatedGoal() } }
+    @Published var hotWeather: Bool { didSet { defaults.set(hotWeather, forKey: K.hot); applyCalculatedGoal() } }
 
     // Reminders
     @Published var remindersEnabled: Bool { didSet { defaults.set(remindersEnabled, forKey: K.enabled) } }
@@ -63,6 +71,11 @@ final class SettingsManager: ObservableObject {
         soundEnabled = bool(K.sound, true)
         dailySummaryEnabled = bool(K.summary, true)
         dailySummaryMinutes = int(K.summaryTime, 21 * 60)
+        lastDrink = DrinkType(rawValue: str(K.lastDrink)) ?? .water
+        useCalculatedGoal = bool(K.calcGoal, false)
+        weightKg = int(K.weight, 70)
+        activity = ActivityLevel(rawValue: str(K.activity)) ?? .light
+        hotWeather = bool(K.hot, false)
 
         remindersEnabled = bool(K.enabled, true)
         reminderStyle = ReminderStyle(rawValue: str(K.style)) ?? .fullScreen
@@ -92,6 +105,15 @@ final class SettingsManager: ObservableObject {
         showMenuBarIcon = bool(K.menuIcon, true)
     }
 
+    var calculatedGoalML: Int {
+        GoalCalculator.goal(weightKg: weightKg, activity: activity, hotWeather: hotWeather)
+    }
+
+    private func applyCalculatedGoal() {
+        guard useCalculatedGoal, dailyGoalML != calculatedGoalML else { return }
+        dailyGoalML = calculatedGoalML
+    }
+
     var reminderRules: ReminderRules {
         ReminderRules(
             intervalMinutes: max(5, intervalMinutes),
@@ -116,5 +138,7 @@ final class SettingsManager: ObservableObject {
         static let sleep = "sleepEnabled", sleepStart = "sleepStartMinutes", sleepEnd = "sleepEndMinutes"
         static let stopAtGoal = "stopWhenGoalReached", personality = "personality", greetings = "showGreetings"
         static let appearance = "appearance", accent = "accent", menuIcon = "showMenuBarIcon"
+        static let lastDrink = "lastDrink", calcGoal = "useCalculatedGoal", weight = "weightKg"
+        static let activity = "activityLevel", hot = "hotWeatherBoost"
     }
 }

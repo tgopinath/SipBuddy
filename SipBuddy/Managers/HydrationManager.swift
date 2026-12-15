@@ -52,7 +52,7 @@ final class HydrationManager: ObservableObject {
     }
 
     func total(on day: Date) -> Int {
-        entries(on: day).reduce(0) { $0 + $1.amountML }
+        entries(on: day).reduce(0) { $0 + $1.hydrationML }
     }
 
     var todayEntries: [WaterEntry] { entries(on: Date()) }
@@ -70,27 +70,37 @@ final class HydrationManager: ObservableObject {
 
     // MARK: - Mutations
 
-    func add(_ ml: Int, at date: Date = Date(), announce: Bool = true) {
+    func add(_ ml: Int, drink: DrinkType = .water, at date: Date = Date(), announce: Bool = true) {
         guard ml > 0 else { return }
         let wasReached = goalReachedToday
-        let entry = WaterEntry(amountML: ml, date: date)
+        let badgesBefore = Achievements.earnedIDs(entries, goal: settings.dailyGoalML)
+        let entry = WaterEntry(amountML: ml, date: date, drink: drink)
         entries.append(entry)
         entries.sort { $0.date < $1.date }
         lastAddedID = entry.id
         save()
 
+        let newBadges = Achievements.evaluate(entries, goal: settings.dailyGoalML)
+            .filter { $0.isEarned && !badgesBefore.contains($0.id) }
+        let badgeNote = newBadges.first.map { " New badge: \($0.emoji) \($0.title)." } ?? ""
+
         if settings.soundEnabled { NSSound(named: "Pop")?.play() }
 
         if !wasReached && goalReachedToday && calendar.isDateInToday(date) {
-            showToast(Toast(text: "🎉 You reached today's goal! Amazing work.", canUndo: true))
+            showToast(Toast(text: "🎉 You reached today's goal! Amazing work." + badgeNote, canUndo: true))
             celebrate = true
             if settings.soundEnabled {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { NSSound(named: "Glass")?.play() }
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) { [weak self] in self?.celebrate = false }
             onGoalReached?()
+        } else if let badge = newBadges.first {
+            showToast(Toast(text: "\(badge.emoji) New badge: \(badge.title)!", canUndo: true))
         } else if announce {
-            showToast(Toast(text: "Great! You just added \(settings.unit.format(ml)). 💧", canUndo: true))
+            let text = drink == .water
+                ? "Great! You just added \(settings.unit.format(ml)). 💧"
+                : "Added \(settings.unit.format(ml)) of \(drink.name.lowercased()) \(drink.emoji), about \(settings.unit.format(entry.hydrationML)) of water."
+            showToast(Toast(text: text, canUndo: true))
         }
     }
 
@@ -127,6 +137,25 @@ final class HydrationManager: ObservableObject {
         lastAddedID = nil
         save()
         showToast(Toast(text: "Today's progress was reset."))
+    }
+
+    /// Restores a backup. `replace` swaps the whole log; otherwise new entries are
+    /// merged in. A copy of the current log is kept in the app's folder first.
+    @discardableResult
+    func restore(_ incoming: [WaterEntry], replace: Bool) -> Int {
+        persistence.keepSafetyCopy(of: entries)
+        let added: Int
+        if replace {
+            entries = incoming.sorted { $0.date < $1.date }
+            added = entries.count
+        } else {
+            let merged = Backup.merge(entries, with: incoming)
+            entries = merged.entries
+            added = merged.added
+        }
+        lastAddedID = nil
+        save()
+        return added
     }
 
     func showToast(_ toast: Toast) {

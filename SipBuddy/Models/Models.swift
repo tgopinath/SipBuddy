@@ -5,8 +5,112 @@ import SwiftUI
 
 struct WaterEntry: Codable, Identifiable, Hashable {
     var id: UUID = UUID()
+    /// What was actually drunk.
     var amountML: Int
     var date: Date
+    var drink: DrinkType = .water
+
+    init(id: UUID = UUID(), amountML: Int, date: Date, drink: DrinkType = .water) {
+        self.id = id
+        self.amountML = amountML
+        self.date = date
+        self.drink = drink
+    }
+
+    /// What counts towards the goal: the amount times the drink's hydration factor.
+    var hydrationML: Int { drink.hydrationML(for: amountML) }
+
+    private enum CodingKeys: String, CodingKey { case id, amountML, date, drink }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        amountML = try c.decode(Int.self, forKey: .amountML)
+        date = try c.decode(Date.self, forKey: .date)
+        // Older files have no drink; unknown drinks from newer versions fall back to water.
+        let raw = try c.decodeIfPresent(String.self, forKey: .drink) ?? ""
+        drink = DrinkType(rawValue: raw) ?? .water
+    }
+}
+
+// MARK: - Drink types
+
+/// Approximate share of a drink that counts as water. These are rough, conservative
+/// figures (tea and coffee hydrate nearly as well as water in normal amounts), not
+/// medical advice.
+enum DrinkType: String, Codable, CaseIterable, Identifiable {
+    case water, sparkling, tea, coffee, milk, juice, sportsDrink, softDrink
+
+    var id: String { rawValue }
+
+    var name: String {
+        switch self {
+        case .water: return "Water"
+        case .sparkling: return "Sparkling water"
+        case .tea: return "Tea"
+        case .coffee: return "Coffee"
+        case .milk: return "Milk"
+        case .juice: return "Juice"
+        case .sportsDrink: return "Sports drink"
+        case .softDrink: return "Soft drink"
+        }
+    }
+
+    var emoji: String {
+        switch self {
+        case .water: return "💧"
+        case .sparkling: return "🫧"
+        case .tea: return "🍵"
+        case .coffee: return "☕️"
+        case .milk: return "🥛"
+        case .juice: return "🧃"
+        case .sportsDrink: return "⚡️"
+        case .softDrink: return "🥤"
+        }
+    }
+
+    var hydrationFactor: Double {
+        switch self {
+        case .water, .sparkling: return 1.0
+        case .sportsDrink: return 0.95
+        case .tea, .coffee, .milk: return 0.9
+        case .juice, .softDrink: return 0.85
+        }
+    }
+
+    var percentLabel: String { "\(Int((hydrationFactor * 100).rounded()))%" }
+
+    func hydrationML(for amountML: Int) -> Int {
+        Int((Double(amountML) * hydrationFactor).rounded())
+    }
+}
+
+// MARK: - Activity (for the goal calculator)
+
+enum ActivityLevel: String, Codable, CaseIterable, Identifiable {
+    case low, light, moderate, active, veryActive
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .low: return "Mostly sitting"
+        case .light: return "Light (a walk most days)"
+        case .moderate: return "Moderate (30–60 min exercise)"
+        case .active: return "Active (an hour or more)"
+        case .veryActive: return "Very active (hard training or physical work)"
+        }
+    }
+
+    /// Extra water on top of the weight-based amount.
+    var extraML: Int {
+        switch self {
+        case .low: return 0
+        case .light: return 250
+        case .moderate: return 500
+        case .active: return 750
+        case .veryActive: return 1000
+        }
+    }
 }
 
 // MARK: - Units

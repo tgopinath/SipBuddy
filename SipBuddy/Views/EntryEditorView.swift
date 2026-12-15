@@ -11,6 +11,7 @@ struct EntryEditorView: View {
 
     @State private var amount: Double = 0
     @State private var time = Date()
+    @State private var drink: DrinkType = .water
 
     private var ml: Int { settings.unit.ml(from: amount) }
     private var isValid: Bool { ml > 0 && ml <= 5000 && time <= Date().addingTimeInterval(60) }
@@ -29,6 +30,10 @@ struct EntryEditorView: View {
                     .labelsHidden()
                     .datePickerStyle(.field)
             }
+            Picker("Drink", selection: $drink) {
+                ForEach(DrinkType.allCases) { Text("\($0.emoji) \($0.name) (\($0.percentLabel))").tag($0) }
+            }
+            .controlSize(.small)
             HStack(spacing: 6) {
                 ForEach([150, 250, 330, 500], id: \.self) { preset in
                     Button(settings.unit.format(preset)) { amount = settings.unit.value(fromML: preset) }
@@ -51,6 +56,7 @@ struct EntryEditorView: View {
                     var updated = entry
                     updated.amountML = ml
                     updated.date = time
+                    updated.drink = drink
                     onSave(updated)
                 }
                 .keyboardShortcut(.defaultAction)
@@ -62,6 +68,7 @@ struct EntryEditorView: View {
         .onAppear {
             amount = settings.unit.value(fromML: entry.amountML)
             time = entry.date
+            drink = entry.drink
         }
     }
 }

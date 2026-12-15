@@ -45,6 +45,14 @@ final class PersistenceManager {
         try data.write(to: fileURL, options: [.atomic])
     }
 
+    /// Saves the current log beside entries.json before a restore changes it.
+    func keepSafetyCopy(of entries: [WaterEntry], now: Date = Date()) {
+        guard !entries.isEmpty, let data = try? encoder.encode(entries) else { return }
+        let copy = fileURL.deletingLastPathComponent()
+            .appendingPathComponent("entries-before-restore-\(Int(now.timeIntervalSince1970)).json")
+        try? data.write(to: copy, options: [.atomic])
+    }
+
     static func csv(for entries: [WaterEntry], unit: VolumeUnit) -> String {
         let dateFormatter = DateFormatter()
         dateFormatter.locale = Locale(identifier: "en_US_POSIX")
@@ -53,12 +61,13 @@ final class PersistenceManager {
         timeFormatter.locale = Locale(identifier: "en_US_POSIX")
         timeFormatter.dateFormat = "HH:mm:ss"
 
-        var lines = ["date,time,amount_ml" + (unit == .milliliters ? "" : ",amount_\(unit.symbol)")]
+        var lines = ["date,time,amount_ml" + (unit == .milliliters ? "" : ",amount_\(unit.symbol)") + ",drink,hydration_ml"]
         for e in entries.sorted(by: { $0.date < $1.date }) {
             var line = "\(dateFormatter.string(from: e.date)),\(timeFormatter.string(from: e.date)),\(e.amountML)"
             if unit != .milliliters {
                 line += "," + String(format: "%.2f", unit.value(fromML: e.amountML))
             }
+            line += ",\(e.drink.rawValue),\(e.hydrationML)"
             lines.append(line)
         }
         return lines.joined(separator: "\n") + "\n"

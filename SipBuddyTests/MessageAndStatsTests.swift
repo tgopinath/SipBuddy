@@ -128,8 +128,8 @@ final class HydrationManagerTests: XCTestCase {
     func testCSVExport() {
         let csv = PersistenceManager.csv(for: [WaterEntry(amountML: 250, date: Date())], unit: .ounces)
         let lines = csv.split(separator: "\n")
-        XCTAssertEqual(lines.first, "date,time,amount_ml,amount_oz")
-        XCTAssertTrue(lines[1].hasSuffix(",250,8.45"))
+        XCTAssertEqual(lines.first, "date,time,amount_ml,amount_oz,drink,hydration_ml")
+        XCTAssertTrue(lines[1].hasSuffix(",250,8.45,water,250"))
     }
 
     func testUnitConversions() {

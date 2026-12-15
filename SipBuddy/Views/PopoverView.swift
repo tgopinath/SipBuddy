@@ -16,6 +16,8 @@ struct PopoverView: View {
                 PopoverHeader()
                 ProgressCard()
                 DrinkNowButton()
+                QuickLogCard()
+                PlantStrip()
                 if let toast = hydration.toast {
                     ToastView(toast: toast)
                         .transition(.move(edge: .top).combined(with: .opacity))
@@ -242,11 +244,24 @@ struct EntryRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            BlueDrop(size: 13)
-                .frame(width: 24, height: 24)
-                .background(Circle().fill(.tint.opacity(0.12)))
+            Group {
+                if entry.drink == .water {
+                    BlueDrop(size: 13)
+                } else {
+                    Text(entry.drink.emoji).font(.system(size: 12))
+                }
+            }
+            .frame(width: 24, height: 24)
+            .background(Circle().fill(.tint.opacity(0.12)))
             Text(settings.unit.format(entry.amountML))
                 .font(.system(size: 13, weight: .semibold, design: .rounded))
+            if entry.drink != .water {
+                Text(entry.drink.name)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .help("Counts as about \(settings.unit.format(entry.hydrationML)) (\(entry.drink.percentLabel))")
+            }
             Spacer()
             Text(entry.date.formatted(date: .omitted, time: .shortened))
                 .font(.system(size: 12))
@@ -414,6 +429,78 @@ private struct DrinkNowButton: View {
         }
         .buttonStyle(SoftButtonStyle(prominent: true))
         .help("Drink in front of the camera; SipBuddy logs the water for you")
+    }
+}
+
+/// Log a drink by hand: pick the drink, then tap a size.
+private struct QuickLogCard: View {
+    @EnvironmentObject var hydration: HydrationManager
+    @EnvironmentObject var settings: SettingsManager
+
+    private var sizes: [Int] {
+        Array(Set([150, 250, 330, 500, settings.defaultGlassML])).sorted()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Log by hand")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Menu {
+                    ForEach(DrinkType.allCases) { drink in
+                        Button("\(drink.emoji) \(drink.name) · counts \(drink.percentLabel)") { settings.lastDrink = drink }
+                    }
+                } label: {
+                    Text("\(settings.lastDrink.emoji) \(settings.lastDrink.name)")
+                        .font(.system(size: 12, weight: .medium))
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .help("Drink type. Tea, coffee and others count a little less than water (approximate).")
+                .accessibilityLabel("Drink type: \(settings.lastDrink.name)")
+            }
+            HStack(spacing: 6) {
+                ForEach(sizes, id: \.self) { ml in
+                    Button("+ \(settings.unit.format(ml))") {
+                        hydration.add(ml, drink: settings.lastDrink)
+                    }
+                    .buttonStyle(SoftButtonStyle())
+                    .help("Log \(settings.unit.format(ml)) of \(settings.lastDrink.name.lowercased())")
+                }
+            }
+        }
+        .card(padding: 12)
+    }
+}
+
+/// Today's plant and how many badges you have, with a way into the full list.
+private struct PlantStrip: View {
+    @EnvironmentObject var hydration: HydrationManager
+    @EnvironmentObject var settings: SettingsManager
+    @EnvironmentObject var menuBar: MenuBarManager
+
+    var body: some View {
+        let stage = PlantStage(progress: hydration.progress)
+        let badges = Achievements.evaluate(hydration.entries, goal: settings.dailyGoalML)
+        HStack(spacing: 12) {
+            PlantView(progress: hydration.progress, accent: settings.accent.color)
+                .frame(width: 40, height: 48)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(stage.title).font(.system(size: 13, weight: .semibold))
+                Text("\(stage.caption) · \(badges.filter(\.isEarned).count) of \(badges.count) badges")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 0)
+            Button("Badges") { menuBar.showStatistics() }
+                .buttonStyle(.plain)
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(.tint)
+        }
+        .card(padding: 10)
     }
 }
 

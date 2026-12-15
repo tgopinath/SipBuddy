@@ -14,6 +14,7 @@ final class AppModel: ObservableObject {
     let menuBar: MenuBarManager
     let card: ReminderCardController
     let owner: OwnerFaceStore
+    let syncFolder: SyncFolderManager
 
     private var cancellables = Set<AnyCancellable>()
 
@@ -28,6 +29,7 @@ final class AppModel: ObservableObject {
         launchAtLogin = LaunchAtLoginManager()
         menuBar = MenuBarManager()
         owner = OwnerFaceStore()
+        syncFolder = SyncFolderManager()
         card = ReminderCardController(settings: settings, hydration: hydration, scheduler: scheduler, owner: owner)
     }
 
@@ -58,6 +60,8 @@ final class AppModel: ObservableObject {
             self.notifications.postNow(title: "Goal reached! 🎉",
                                        body: "You drank \(self.settings.unit.format(self.hydration.todayTotal)) today. Fantastic job taking care of yourself!")
         }
+
+        syncFolder.watch(hydration)
 
         menuBar.install(model: self)
         scheduler.start()
@@ -108,6 +112,7 @@ final class AppModel: ObservableObject {
             .environmentObject(menuBar)
             .environmentObject(card.detector)
             .environmentObject(owner)
+            .environmentObject(syncFolder)
     }
 }
 

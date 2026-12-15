@@ -14,7 +14,7 @@ enum StatisticsManager {
     static func dailyTotals(_ entries: [WaterEntry], calendar: Calendar = .current) -> [Date: Int] {
         var totals: [Date: Int] = [:]
         for e in entries {
-            totals[calendar.startOfDay(for: e.date), default: 0] += e.amountML
+            totals[calendar.startOfDay(for: e.date), default: 0] += e.hydrationML
         }
         return totals
     }
@@ -51,6 +51,24 @@ enum StatisticsManager {
             day = prev
         }
         return count
+    }
+
+    /// The longest run of consecutive goal days anywhere in the history.
+    static func longestStreak(totals: [Date: Int], goal: Int, calendar: Calendar = .current) -> Int {
+        guard goal > 0 else { return 0 }
+        let days = totals.filter { $0.value >= goal }.keys.map { calendar.startOfDay(for: $0) }.sorted()
+        var best = 0, run = 0
+        var previous: Date?
+        for day in days {
+            if let p = previous, calendar.date(byAdding: .day, value: 1, to: p) == day {
+                run += 1
+            } else {
+                run = 1
+            }
+            best = max(best, run)
+            previous = day
+        }
+        return best
     }
 
     static func bestDay(totals: [Date: Int]) -> (date: Date, totalML: Int)? {
