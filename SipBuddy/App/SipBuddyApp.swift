@@ -12,6 +12,7 @@ struct SipBuddyApp: App {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var model: AppModel?
+    private var pendingURLs: [URL] = []
 
     private var isRunningTests: Bool {
         ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
@@ -23,6 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let model = AppModel()
         self.model = model
         model.start()
+        pendingURLs.forEach { model.handle($0) }
+        pendingURLs = []
         #if DEBUG
         // Developer shortcut: `-debugOpen popover|stats|settings|card` opens a screen at launch.
         if let target = UserDefaults.standard.string(forKey: "debugOpen") {
@@ -76,6 +79,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         model?.menuBar.showSettings()
         return true
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        // A widget tap can launch the app; links that arrive before it has started wait for it.
+        guard let model else { pendingURLs += urls; return }
+        urls.forEach { model.handle($0) }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }

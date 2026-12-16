@@ -10,5 +10,9 @@
 	<true/>
 	<key>com.apple.security.device.camera</key>
 	<true/>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>$(TeamIdentifierPrefix)com.gopinath.SipBuddy</string>
+	</array>
 </dict>
 </plist>

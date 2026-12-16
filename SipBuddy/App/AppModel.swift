@@ -15,6 +15,7 @@ final class AppModel: ObservableObject {
     let card: ReminderCardController
     let owner: OwnerFaceStore
     let syncFolder: SyncFolderManager
+    let widget = WidgetPublisher()
 
     private var cancellables = Set<AnyCancellable>()
 
@@ -62,6 +63,7 @@ final class AppModel: ObservableObject {
         }
 
         syncFolder.watch(hydration)
+        widget.watch(hydration: hydration, settings: settings, scheduler: scheduler)
 
         menuBar.install(model: self)
         scheduler.start()
@@ -94,6 +96,15 @@ final class AppModel: ObservableObject {
         let userApps = FileManager.default.homeDirectoryForCurrentUser.path + "/Applications/"
         return path.hasPrefix("/Applications/") || path.hasPrefix(userApps)
             || path.contains("/Users/") && path.contains("/Applications/SipBuddy.app")
+    }
+
+    /// Links from the desktop widget: sipbuddy://log?ml=250 and sipbuddy://open.
+    func handle(_ url: URL) {
+        switch WidgetShared.command(for: url) {
+        case .log(let ml): hydration.add(ml)
+        case .open: menuBar.showPopover()
+        case nil: break
+        }
     }
 
     private func applyAppearance() {

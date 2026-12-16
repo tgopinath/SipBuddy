@@ -19,12 +19,13 @@ When it's time for a sip, the reminder covers every connected screen. **It stays
 - **Settings:** goal (default 2 L) or the goal calculator, default drink, glass size, units (ml / L / oz), sounds, daily summary notification, light, dark or system appearance, 6 accent colours, launch at login, hide the menu bar icon, reset today, export to CSV, and backup and restore.
 - **Backup and restore:** save all history to a JSON file and restore it later or on another Mac. Restoring can add to your history (entries you already have are skipped) or replace it; either way a copy of your current history is kept first.
 - **Backup folder:** optionally pick a folder, for example in iCloud Drive. SipBuddy keeps `SipBuddy Backup.json` there up to date after every change, and can restore from it. It's a backup, not live sync between Macs.
+- **Desktop widget:** a small widget with today's ring and amount, and a medium one that adds glasses, your streak and a **Log a glass** button (it logs your default glass). It updates after every change and empties at midnight. The widget reads a small summary file in a shared App Group folder, so it needs a build signed with an Apple Development identity (a free Apple ID is enough, no provisioning profile); `./scripts/package.sh` uses one automatically when your keychain has it. An ad-hoc build has no widget.
 - **Private:** everything is stored locally. There's no account and no network access. Backups go only where you put them.
 
 ### Not included
 
-- **Apple Health:** HealthKit has no Health store on the Mac, so SipBuddy can't write water to Apple Health. The JSON backup is the export path.
-- **Widget:** a WidgetKit widget needs an app extension and a shared App Group, which needs a signing team. SipBuddy is ad-hoc signed, so there's no widget yet. The menu bar drop shows today's progress instead.
+- **Apple Health:** HealthKit has no Health store on the Mac (`HKHealthStore.isHealthDataAvailable()` returns false on macOS), so SipBuddy can't write water to Apple Health. The JSON and CSV exports are the export path.
+- **Google Fit / Health Connect:** those are Android services, and Google Fit's APIs need a Google Cloud OAuth client. SipBuddy has no account or network access, so it doesn't connect to them.
 
 ## Requirements
 
